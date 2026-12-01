@@ -117,6 +117,11 @@ export const SidebarColumnItem = ({
                     )}
                 >
                     {column.name}
+                    {column.comment && (
+                        <span className="ml-2 font-sans font-normal text-muted">
+                            {column.comment}
+                        </span>
+                    )}
                 </span>
                 <span
                     title={columnType}

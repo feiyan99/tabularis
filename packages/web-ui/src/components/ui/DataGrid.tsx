@@ -1666,7 +1666,14 @@ export const DataGrid = React.memo(function DataGrid({
                                 }}
                                 title={hasMetadataTooltip ? undefined : t('dataGrid.selectColumn')}
                             >
-                                <span className="truncate">{colName}</span>
+                                <span className="flex min-w-0 flex-col leading-tight">
+                                    <span className="truncate">{colName}</span>
+                                    {colComment && (
+                                        <span className="truncate text-[11px] font-normal normal-case tracking-normal text-muted">
+                                            {colComment}
+                                        </span>
+                                    )}
+                                </span>
                                 {onSort && (
                                     <button
                                         type="button"

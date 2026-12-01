@@ -236,6 +236,9 @@ const SidebarTableItemImpl = ({
                 />
                 <span className="truncate flex-1" title={table.comment || undefined}>
                     {table.name}
+                    {table.comment && (
+                        <span className="ml-2 text-xs text-muted">{table.comment}</span>
+                    )}
                 </span>
             </div>
             {isExpanded && (
