@@ -1,0 +1,50 @@
+diff --git a/packages/web-ui/src/components/layout/sidebar/SidebarColumnItem.tsx b/packages/web-ui/src/components/layout/sidebar/SidebarColumnItem.tsx
+index a1eeb268..d2f216e5 100644
+--- a/packages/web-ui/src/components/layout/sidebar/SidebarColumnItem.tsx
++++ b/packages/web-ui/src/components/layout/sidebar/SidebarColumnItem.tsx
+@@ -117,6 +117,11 @@ export const SidebarColumnItem = ({
+                     )}
+                 >
+                     {column.name}
++                    {column.comment && (
++                        <span className="ml-2 font-sans font-normal text-muted">
++                            {column.comment}
++                        </span>
++                    )}
+                 </span>
+                 <span
+                     title={columnType}
+diff --git a/packages/web-ui/src/components/layout/sidebar/SidebarTableItem.tsx b/packages/web-ui/src/components/layout/sidebar/SidebarTableItem.tsx
+index a1ae1d64..2b3d3745 100644
+--- a/packages/web-ui/src/components/layout/sidebar/SidebarTableItem.tsx
++++ b/packages/web-ui/src/components/layout/sidebar/SidebarTableItem.tsx
+@@ -236,6 +236,9 @@ const SidebarTableItemImpl = ({
+                 />
+                 <span className="truncate flex-1" title={table.comment || undefined}>
+                     {table.name}
++                    {table.comment && (
++                        <span className="ml-2 text-xs text-muted">{table.comment}</span>
++                    )}
+                 </span>
+             </div>
+             {isExpanded && (
+diff --git a/packages/web-ui/src/components/ui/DataGrid.tsx b/packages/web-ui/src/components/ui/DataGrid.tsx
+index ec2051ce..77cfe918 100644
+--- a/packages/web-ui/src/components/ui/DataGrid.tsx
++++ b/packages/web-ui/src/components/ui/DataGrid.tsx
+@@ -1666,7 +1666,14 @@ export const DataGrid = React.memo(function DataGrid({
+                                 }}
+                                 title={hasMetadataTooltip ? undefined : t('dataGrid.selectColumn')}
+                             >
+-                                <span className="truncate">{colName}</span>
++                                <span className="flex min-w-0 flex-col leading-tight">
++                                    <span className="truncate">{colName}</span>
++                                    {colComment && (
++                                        <span className="truncate text-[11px] font-normal normal-case tracking-normal text-muted">
++                                            {colComment}
++                                        </span>
++                                    )}
++                                </span>
+                                 {onSort && (
+                                     <button
+                                         type="button"

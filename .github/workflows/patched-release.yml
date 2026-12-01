@@ -1,0 +1,142 @@
+name: Patched release
+
+# Rebuilds every upstream Tabularis release with patches/*.patch applied and
+# publishes it here, so the app's built-in updater (pointed at this repo)
+# installs "upstream + patches".
+
+on:
+  schedule:
+    - cron: "17 2 * * *"
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Upstream tag to build (default: latest release)"
+        required: false
+      force:
+        description: "Rebuild even if a release already exists"
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+concurrency:
+  group: patched-release
+  cancel-in-progress: false
+
+env:
+  UPSTREAM: TabularisDB/tabularis
+  SUFFIX: -comments
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.pick.outputs.tag }}
+      build: ${{ steps.pick.outputs.build }}
+    steps:
+      - id: pick
+        env:
+          GH_TOKEN: ${{ github.token }}
+          INPUT_TAG: ${{ inputs.tag }}
+          FORCE: ${{ inputs.force }}
+        run: |
+          set -euo pipefail
+          tag="${INPUT_TAG:-$(gh api "repos/$UPSTREAM/releases/latest" --jq .tag_name)}"
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          if [ "$FORCE" != "true" ] && gh release view "$tag$SUFFIX" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "Release $tag$SUFFIX already exists, nothing to do."
+            echo "build=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "build=true" >> "$GITHUB_OUTPUT"
+          fi
+
+  build-macos:
+    needs: check
+    if: needs.check.outputs.build == 'true'
+    runs-on: macos-15
+    steps:
+      - name: Checkout patches
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: ci
+
+      - name: Checkout upstream ${{ needs.check.outputs.tag }}
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: ${{ env.UPSTREAM }}
+          ref: ${{ needs.check.outputs.tag }}
+          path: app
+
+      - name: Apply patches
+        working-directory: app
+        run: |
+          set -euo pipefail
+          for p in ../ci/patches/*.patch; do
+            echo "Applying $p"
+            git apply --3way --whitespace=nowarn "$p"
+          done
+          git status --short
+
+      - name: Point updater at this repository
+        working-directory: app
+        env:
+          PUBKEY_FILE: ../ci/updater.key.pub
+        run: |
+          node -e '
+            const fs = require("fs");
+            const f = "src-tauri/tauri.conf.json";
+            const c = JSON.parse(fs.readFileSync(f, "utf8"));
+            c.plugins.updater.endpoints = [`https://github.com/${process.env.GITHUB_REPOSITORY}/releases/latest/download/latest.json`];
+            c.plugins.updater.pubkey = fs.readFileSync(process.env.PUBKEY_FILE, "utf8").trim();
+            fs.writeFileSync(f, JSON.stringify(c, null, 2) + "\n");
+          '
+          grep -A4 '"updater"' src-tauri/tauri.conf.json
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          package_json_file: app/package.json
+
+      - name: Setup node
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: app/.node-version
+          cache: pnpm
+          cache-dependency-path: app/pnpm-lock.yaml
+
+      - name: Install Rust
+        uses: dtolnay/rust-toolchain@4cda84d5c5c54efe2404f9d843567869ab1699d4 # stable
+        with:
+          targets: aarch64-apple-darwin
+
+      - name: Cache Rust dependencies
+        uses: swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: app/src-tauri
+
+      - name: Install frontend dependencies
+        working-directory: app
+        run: pnpm install --frozen-lockfile
+
+      - name: Build and publish
+        uses: tauri-apps/tauri-action@1deb371b0cd8bd54025b384f1cd735e725c4060f # v1.0.0
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          NODE_OPTIONS: --max-old-space-size=4096
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+          # No Apple Developer certificate: ad-hoc code signature.
+          APPLE_SIGNING_IDENTITY: "-"
+        with:
+          projectPath: app
+          tauriScript: pnpm tauri
+          args: --target aarch64-apple-darwin
+          tagName: ${{ needs.check.outputs.tag }}${{ env.SUFFIX }}
+          releaseName: Tabularis ${{ needs.check.outputs.tag }} + inline comments
+          releaseBody: |
+            Upstream ${{ env.UPSTREAM }}@${{ needs.check.outputs.tag }} rebuilt with patches/ applied
+            (table and column comments shown inline). Install the .dmg, then use the built-in updater.
+          releaseCommitish: ${{ github.sha }}
+          releaseDraft: false
+          prerelease: false
