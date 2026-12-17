@@ -15,25 +15,36 @@ index a1eeb268..d2f216e5 100644
                  <span
                      title={columnType}
 diff --git a/packages/web-ui/src/components/layout/sidebar/SidebarTableItem.tsx b/packages/web-ui/src/components/layout/sidebar/SidebarTableItem.tsx
-index a1ae1d64..2b3d3745 100644
+index fb6f0dd2..56e4d074 100644
 --- a/packages/web-ui/src/components/layout/sidebar/SidebarTableItem.tsx
 +++ b/packages/web-ui/src/components/layout/sidebar/SidebarTableItem.tsx
-@@ -236,6 +236,9 @@ const SidebarTableItemImpl = ({
-                 />
-                 <span className="truncate flex-1" title={table.comment || undefined}>
-                     {table.name}
-+                    {table.comment && (
-+                        <span className="ml-2 text-xs text-muted">{table.comment}</span>
+@@ -249,7 +249,7 @@ const SidebarTableItemImpl = ({
+                     <span
+                         className={clsx(
+                             'truncate',
+-                            decoration?.secondaryText ? 'shrink-0 max-w-[65%]' : 'flex-1',
++                            decoration?.secondaryText || table.comment ? 'shrink-0 max-w-[65%]' : 'flex-1',
+                         )}
+                     >
+                         {table.name}
+@@ -262,6 +262,11 @@ const SidebarTableItemImpl = ({
+                             {decoration.secondaryText}
+                         </span>
+                     )}
++                    {!decoration?.secondaryText && table.comment && (
++                        <span className="truncate text-xs text-muted min-w-0 flex-1">
++                            {table.comment}
++                        </span>
 +                    )}
                  </span>
-             </div>
-             {isExpanded && (
+                 {decoration?.badge && (
+                     <span
 diff --git a/packages/web-ui/src/components/ui/DataGrid.tsx b/packages/web-ui/src/components/ui/DataGrid.tsx
-index ec2051ce..77cfe918 100644
+index 3f5884ec..38a82df1 100644
 --- a/packages/web-ui/src/components/ui/DataGrid.tsx
 +++ b/packages/web-ui/src/components/ui/DataGrid.tsx
-@@ -1666,7 +1666,14 @@ export const DataGrid = React.memo(function DataGrid({
-                                 }}
+@@ -2381,7 +2381,14 @@ export const DataGrid = React.memo(function DataGrid({
+                                 )}
                                  title={hasMetadataTooltip ? undefined : t('dataGrid.selectColumn')}
                              >
 -                                <span className="truncate">{colName}</span>
